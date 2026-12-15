@@ -1,0 +1,22 @@
+experiment:
+  name: "baseline_hover_dryrun"
+  seed: 42
+  duration_s: 10.0
+
+simulation:
+  physics_hz: 400
+  imu_hz: 200
+  baro_hz: 50
+  gps_hz: 10
+  telemetry_hz: 40
+
+vehicle:
+  mass_kg: 1.5
+  arm_length_m: 0.225
+  ixx_kgm2: 0.0291
+  iyy_kgm2: 0.0291
+  izz_kgm2: 0.0552
+  thrust_coeff_n_per_rad2s2: 1.1e-5
+  torque_coeff_nm_per_rad2s2: 1.8e-7
+  max_rotor_rad_s: 1100.0
+  linear_drag_n_s_per_m: [0.1, 0.1, 0.15]
