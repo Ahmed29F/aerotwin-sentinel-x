@@ -2,8 +2,11 @@
   "use strict";
 
   var isHttp = window.location.protocol === "http:" || window.location.protocol === "https:";
+  var isLocalBackend =
+    isHttp &&
+    (window.location.hostname === "127.0.0.1" || window.location.hostname === "localhost");
   var state = {
-    mode: isHttp ? "live" : "replay",
+    mode: isLocalBackend ? "live" : "replay",
     playing: true,
     speed: 1,
     camMode: "follow",
@@ -570,7 +573,7 @@
   }
 
   function connectLiveWs() {
-    if (!isHttp) {
+    if (!isLocalBackend) {
       setMode("replay");
       return;
     }
@@ -667,7 +670,7 @@
     if (bundle && bundle.ablation && bundle.ablation.length > 0) {
       renderBenchmarksTable(bundle.ablation);
     }
-    if (isHttp) {
+    if (isLocalBackend) {
       fetch("/api/benchmarks")
         .then(function (r) {
           return r.json();
@@ -825,7 +828,7 @@
   initThree();
   wireEvents();
   loadBenchmarks();
-  if (isHttp) {
+  if (isLocalBackend) {
     setMode("live");
   } else {
     setMode("replay");
