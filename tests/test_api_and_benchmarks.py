@@ -41,6 +41,10 @@ def test_api_health_scenarios_and_simulate(tmp_path: Path) -> None:
     assert runs.status_code == 200
     assert len(runs.json()) == 1
 
+    benchmarks = client.get("/api/benchmarks")
+    assert benchmarks.status_code == 200
+    assert len(benchmarks.json().get("runs", [])) == 10
+
 
 def test_websocket_live_stream_and_attack_injection(tmp_path: Path) -> None:
     app = create_app(db_path=tmp_path / "ws_test.db")

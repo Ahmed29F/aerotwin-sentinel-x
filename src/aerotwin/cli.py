@@ -11,8 +11,10 @@ from pathlib import Path
 
 import numpy as np
 import scipy
+import uvicorn
 
 from aerotwin import __version__
+from aerotwin.benchmarks.ablation import run_ablation_suite
 from aerotwin.core.clock import SimClock
 from aerotwin.core.config import ExperimentConfig
 from aerotwin.core.logging import configure_logging
@@ -29,6 +31,8 @@ from aerotwin.core.units import (
     QUATERNION_ORDER,
     WORLD_FRAME,
 )
+from aerotwin.cyber.perturbations import SCENARIO_CATALOG
+from aerotwin.simulation.runner import SimulationRunner
 from aerotwin.storage.registry import ExperimentRegistry
 
 
@@ -167,6 +171,54 @@ def _cmd_dry_run(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_simulate(args: argparse.Namespace) -> int:
+    configure_logging(level="INFO")
+    cfg = ExperimentConfig.from_yaml(Path(args.config))
+    res = SimulationRunner.run_scenario(
+        cfg,
+        scenario=args.scenario,
+        failover_enabled=not args.no_failover,
+        start_time_s=args.onset,
+        duration_s=args.duration,
+        seed_override=args.seed,
+        record_registry_db=Path(args.db),
+    )
+    print("Simulation Metrics")
+    print("-" * 56)
+    for k, v in res.metrics.items():
+        print(f"{k:<22} : {v}")
+    return 0
+
+
+def _cmd_benchmark(args: argparse.Namespace) -> int:
+    configure_logging(level="INFO")
+    root = Path(__file__).resolve().parents[2]
+    doc = run_ablation_suite(
+        config_path=Path(args.config),
+        db_path=Path(args.db),
+        benchmarks_json_path=root / "data" / "benchmarks" / "ablation_results.json",
+        benchmarks_md_path=root / "docs" / "BENCHMARKS.md",
+        replay_json_path=root / "frontend" / "data" / "replay_bundle.json",
+        replay_js_path=root / "frontend" / "data" / "replay_bundle.js",
+        seed=args.seed,
+        duration_s=args.duration,
+        start_time_s=args.onset,
+    )
+    print(f"Completed {len(doc['runs'])} ablation benchmark runs.")
+    return 0
+
+
+def _cmd_serve(args: argparse.Namespace) -> int:
+    uvicorn.run(
+        "aerotwin.api.server:create_app",
+        factory=True,
+        host=args.host,
+        port=args.port,
+        log_level="info",
+    )
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="aerotwin",
@@ -204,6 +256,48 @@ def build_parser() -> argparse.ArgumentParser:
         default=Path("data/runs/registry.db"),
         help="Path to SQLite experiment registry database.",
     )
+
+    sim_parser = subparsers.add_parser(
+        "simulate",
+        help="Execute a closed-loop cyber-perturbation scenario.",
+    )
+    sim_parser.add_argument(
+        "--config",
+        type=Path,
+        default=Path("configs/default_quadrotor.yaml"),
+    )
+    sim_parser.add_argument(
+        "--scenario",
+        choices=tuple(SCENARIO_CATALOG.keys()),
+        default="stealth_gps_drift",
+    )
+    sim_parser.add_argument("--seed", type=int, default=42)
+    sim_parser.add_argument("--duration", type=float, default=18.0)
+    sim_parser.add_argument("--onset", type=float, default=6.0)
+    sim_parser.add_argument("--no-failover", action="store_true")
+    sim_parser.add_argument("--db", type=Path, default=Path("data/runs/registry.db"))
+
+    bench_parser = subparsers.add_parser(
+        "benchmark",
+        help="Run the 10-case ablation suite and export BENCHMARKS.md and replay bundles.",
+    )
+    bench_parser.add_argument(
+        "--config",
+        type=Path,
+        default=Path("configs/default_quadrotor.yaml"),
+    )
+    bench_parser.add_argument("--seed", type=int, default=42)
+    bench_parser.add_argument("--duration", type=float, default=18.0)
+    bench_parser.add_argument("--onset", type=float, default=6.0)
+    bench_parser.add_argument("--db", type=Path, default=Path("data/runs/registry.db"))
+
+    serve_parser = subparsers.add_parser(
+        "serve",
+        help="Start the FastAPI + WebSocket 3D Digital Twin web server.",
+    )
+    serve_parser.add_argument("--host", default="127.0.0.1")
+    serve_parser.add_argument("--port", type=int, default=8000)
+
     return parser
 
 
@@ -214,6 +308,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _cmd_status()
     if args.command == "dry-run":
         return _cmd_dry_run(args)
+    if args.command == "simulate":
+        return _cmd_simulate(args)
+    if args.command == "benchmark":
+        return _cmd_benchmark(args)
+    if args.command == "serve":
+        return _cmd_serve(args)
     parser.error(f"Unhandled command: {args.command}")
     return 2
 
