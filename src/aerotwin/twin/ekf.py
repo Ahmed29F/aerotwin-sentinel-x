@@ -15,7 +15,7 @@ from aerotwin.core.units import (
     quat_to_rotation_matrix,
     wrap_angle_rad,
 )
-from aerotwin.physics.quadrotor import ControlAllocator
+from aerotwin.physics.quadrotor import ControlAllocator, Quadrotor6DoF
 
 
 def _skew(v: np.ndarray) -> np.ndarray:
@@ -56,6 +56,15 @@ class DigitalTwinEKF:
         self._pos_history: deque[np.ndarray] = deque(maxlen=max(1, gps_latency_ticks + 1))
         self._pos_history.append(self._x[0:3].copy())
 
+        # Parallel GPS-isolated 6-DoF physics twin prevents frog-boiling by slow GPS ramps.
+        self._physics_twin = Quadrotor6DoF(
+            params,
+            initial_pos_ned=initial_pos_ned,
+            enable_ground_plane=True,
+        )
+        self._twin_pos_history: deque[np.ndarray] = deque(maxlen=max(1, gps_latency_ticks + 1))
+        self._twin_pos_history.append(self._physics_twin.pos_ned)
+
         self._last_imu_accel = np.array([0.0, 0.0, -GRAVITY_MPS2], dtype=np.float64)
         self._last_imu_gyro = np.zeros(3, dtype=np.float64)
         self._omega_model = np.zeros(3, dtype=np.float64)
@@ -80,6 +89,7 @@ class DigitalTwinEKF:
         self.gps_residual_norm: float = 0.0
         self.imu_accel_residual_norm: float = 0.0
         self.imu_gyro_residual_norm: float = 0.0
+        self.twin_gps_divergence_m: float = 0.0
 
         self.trust_gps: float = 1.0
         self.trust_imu: float = 1.0
@@ -162,6 +172,9 @@ class DigitalTwinEKF:
         self._x[0:3] = self._x[0:3] + self._x[3:6] * dt_s + 0.5 * a_ned * (dt_s * dt_s)
         self._x[3:6] = self._x[3:6] + a_ned * dt_s
 
+        self._physics_twin.step(control.rotor_speeds_radps, dt_s)
+        self._twin_pos_history.append(self._physics_twin.pos_ned)
+
         roll, pitch, yaw = float(self._x[6]), float(self._x[7]), float(self._x[8])
         sin_r, cos_r = math.sin(roll), math.cos(roll)
         cos_p = math.cos(pitch)
@@ -214,8 +227,12 @@ class DigitalTwinEKF:
             s_gps = self._p[0:3, 0:3] + self._r_gps
             self.nis_gps = float(innov_gps.T @ np.linalg.solve(s_gps, innov_gps))
             self.gps_residual_norm = float(np.linalg.norm(innov_gps))
+            self.twin_gps_divergence_m = float(np.linalg.norm(z_gps - self._twin_pos_history[0]))
 
-            gps_inst_trust = math.exp(-0.08 * max(0.0, self.nis_gps - 9.5))
+            gps_inst_trust = math.exp(
+                -0.08 * max(0.0, self.nis_gps - 9.5)
+                - 0.55 * max(0.0, self.twin_gps_divergence_m - 1.8)
+            )
             self.trust_gps = 0.75 * self.trust_gps + 0.25 * gps_inst_trust
 
             if gps_trusted:
@@ -227,6 +244,12 @@ class DigitalTwinEKF:
                 i_kh = np.eye(9, dtype=np.float64) - k_gps @ self._h_gps
                 self._p = i_kh @ self._p @ i_kh.T + k_gps @ self._r_gps @ k_gps.T
                 self._p = 0.5 * (self._p + self._p.T)
+            else:
+                # Re-anchor state toward the GPS-isolated 6-DoF physics twin while
+                # letting P expand honestly to reflect the loss of external GNSS.
+                blend = 0.35
+                self._x[0:3] = (1.0 - blend) * self._x[0:3] + blend * self._physics_twin.pos_ned
+                self._x[3:6] = (1.0 - blend) * self._x[3:6] + blend * self._physics_twin.vel_ned
 
         if obs.baro_alt_m is not None:
             innov_baro = float(obs.baro_alt_m) + float(self._x[2])

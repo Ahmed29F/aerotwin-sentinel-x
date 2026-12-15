@@ -39,6 +39,12 @@ class SimClock:
             raise KeyError(f"Unregistered clock rate {name!r}")
         return (self.tick % self._strides[name]) == 0
 
+    def stride_s(self, name: str) -> float:
+        """Return the sampling period in seconds for a registered subsystem."""
+        if name not in self._strides:
+            raise KeyError(f"Unregistered clock rate {name!r}")
+        return self._strides[name] * self.dt_s
+
     def step(self) -> int:
         """Advance simulation clock by one physics tick and return the new tick."""
         self.tick += 1

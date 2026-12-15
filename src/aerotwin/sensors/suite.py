@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from collections import deque
 from dataclasses import dataclass
 
@@ -76,10 +77,15 @@ class SensorSuite:
         accel_meas = None
         gyro_meas = None
         if clock.is_due("imu"):
+            imu_sqrt_dt = math.sqrt(clock.stride_s("imu"))
             if self.cfg.imu_accel_bias_rw > 0.0:
-                self._accel_bias += self._imu_rng.normal(0.0, self.cfg.imu_accel_bias_rw, size=3)
+                self._accel_bias += self._imu_rng.normal(
+                    0.0, self.cfg.imu_accel_bias_rw * imu_sqrt_dt, size=3
+                )
             if self.cfg.imu_gyro_bias_rw > 0.0:
-                self._gyro_bias += self._imu_rng.normal(0.0, self.cfg.imu_gyro_bias_rw, size=3)
+                self._gyro_bias += self._imu_rng.normal(
+                    0.0, self.cfg.imu_gyro_bias_rw * imu_sqrt_dt, size=3
+                )
 
             accel_noise = (
                 self._imu_rng.normal(0.0, self.cfg.imu_accel_std_mps2, size=3)
@@ -108,8 +114,11 @@ class SensorSuite:
         baro_meas = None
         mag_meas = None
         if clock.is_due("baro"):
+            baro_sqrt_dt = math.sqrt(clock.stride_s("baro"))
             if self.cfg.baro_drift_rw > 0.0:
-                self._baro_bias += float(self._baro_rng.normal(0.0, self.cfg.baro_drift_rw))
+                self._baro_bias += float(
+                    self._baro_rng.normal(0.0, self.cfg.baro_drift_rw * baro_sqrt_dt)
+                )
             baro_noise = (
                 float(self._baro_rng.normal(0.0, self.cfg.baro_alt_std_m))
                 if self.cfg.baro_alt_std_m > 0.0
