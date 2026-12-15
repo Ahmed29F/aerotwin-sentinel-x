@@ -76,6 +76,7 @@ class SensorObservation:
     imu_gyro_body_radps: Vec3 | None = None
     baro_alt_m: float | None = None
     gps_pos_ned_m: Vec3 | None = None
+    mag_yaw_rad: float | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -91,6 +92,7 @@ class SensorObservation:
             "gps_pos_ned_m": (
                 list(self.gps_pos_ned_m) if self.gps_pos_ned_m is not None else None
             ),
+            "mag_yaw_rad": self.mag_yaw_rad,
         }
 
     @classmethod
@@ -99,6 +101,7 @@ class SensorObservation:
         gyro = data.get("imu_gyro_body_radps")
         baro = data.get("baro_alt_m")
         gps = data.get("gps_pos_ned_m")
+        mag = data.get("mag_yaw_rad")
         return cls(
             tick=int(data["tick"]),
             time_s=float(data["time_s"]),
@@ -106,6 +109,7 @@ class SensorObservation:
             imu_gyro_body_radps=_as_vec3(gyro) if gyro is not None else None,
             baro_alt_m=float(baro) if baro is not None else None,
             gps_pos_ned_m=_as_vec3(gps) if gps is not None else None,
+            mag_yaw_rad=float(mag) if mag is not None else None,
         )
 
 
