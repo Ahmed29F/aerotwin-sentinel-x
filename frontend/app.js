@@ -201,12 +201,12 @@
     three.scene.add(three.twinGroup);
 
     three.ellipsoid = new THREE.Mesh(
-      new THREE.SphereGeometry(1.0, 20, 14),
+      new THREE.SphereGeometry(1.0, 16, 12),
       new THREE.MeshBasicMaterial({
         color: 0x38bdf8,
         wireframe: true,
         transparent: true,
-        opacity: 0.25,
+        opacity: 0.16,
       })
     );
     three.scene.add(three.ellipsoid);
@@ -303,9 +303,9 @@
     three.ellipsoid.position.copy(pTwin);
     if (frame.pos_std) {
       three.ellipsoid.scale.set(
-        Math.max(0.25, 3.0 * frame.pos_std[1]),
-        Math.max(0.25, 3.0 * frame.pos_std[2]),
-        Math.max(0.25, 3.0 * frame.pos_std[0])
+        Math.min(4.5, Math.max(0.25, 3.0 * frame.pos_std[1])),
+        Math.min(4.5, Math.max(0.25, 3.0 * frame.pos_std[2])),
+        Math.min(4.5, Math.max(0.25, 3.0 * frame.pos_std[0]))
       );
     }
 

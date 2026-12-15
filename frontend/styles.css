@@ -549,20 +549,28 @@ html, body {
 
 @media (max-width: 520px) {
   .topbar {
-    padding: 8px 10px;
+    padding: 8px;
+    gap: 6px;
+  }
+  .brand {
+    gap: 6px;
+  }
+  .brand-mark {
+    width: 5px;
+    height: 20px;
   }
   .brand-sub {
     display: none;
   }
   .brand-text h1 {
-    font-size: 13px;
+    font-size: 11.5px;
   }
   .topbar-actions {
-    gap: 5px;
+    gap: 4px;
   }
   .seg-btn, .btn-secondary {
-    padding: 4px 7px;
-    font-size: 10px;
+    padding: 4px 6px;
+    font-size: 9.5px;
   }
   .workspace {
     padding: 8px 10px 16px;
