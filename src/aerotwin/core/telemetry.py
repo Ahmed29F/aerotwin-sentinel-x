@@ -123,6 +123,15 @@ class TwinEstimate:
     est_vel_ned_mps: Vec3
     pos_std_ned_m: Vec3
     anomaly_score: float = 0.0
+    est_euler_rad: Vec3 = (0.0, 0.0, 0.0)
+    nis_gps: float = 0.0
+    nis_baro: float = 0.0
+    imu_residual_norm: float = 0.0
+    sensor_trust_gps: float = 1.0
+    sensor_trust_imu: float = 1.0
+    sensor_trust_baro: float = 1.0
+    safety_mode: str = "NOMINAL"
+    attack_active: bool = False
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -132,10 +141,20 @@ class TwinEstimate:
             "est_vel_ned_mps": list(self.est_vel_ned_mps),
             "pos_std_ned_m": list(self.pos_std_ned_m),
             "anomaly_score": self.anomaly_score,
+            "est_euler_rad": list(self.est_euler_rad),
+            "nis_gps": self.nis_gps,
+            "nis_baro": self.nis_baro,
+            "imu_residual_norm": self.imu_residual_norm,
+            "sensor_trust_gps": self.sensor_trust_gps,
+            "sensor_trust_imu": self.sensor_trust_imu,
+            "sensor_trust_baro": self.sensor_trust_baro,
+            "safety_mode": self.safety_mode,
+            "attack_active": self.attack_active,
         }
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> TwinEstimate:
+        euler_raw = data.get("est_euler_rad")
         return cls(
             tick=int(data["tick"]),
             time_s=float(data["time_s"]),
@@ -143,6 +162,15 @@ class TwinEstimate:
             est_vel_ned_mps=_as_vec3(data["est_vel_ned_mps"]),
             pos_std_ned_m=_as_vec3(data["pos_std_ned_m"]),
             anomaly_score=float(data.get("anomaly_score", 0.0)),
+            est_euler_rad=_as_vec3(euler_raw) if euler_raw is not None else (0.0, 0.0, 0.0),
+            nis_gps=float(data.get("nis_gps", 0.0)),
+            nis_baro=float(data.get("nis_baro", 0.0)),
+            imu_residual_norm=float(data.get("imu_residual_norm", 0.0)),
+            sensor_trust_gps=float(data.get("sensor_trust_gps", 1.0)),
+            sensor_trust_imu=float(data.get("sensor_trust_imu", 1.0)),
+            sensor_trust_baro=float(data.get("sensor_trust_baro", 1.0)),
+            safety_mode=str(data.get("safety_mode", "NOMINAL")),
+            attack_active=bool(data.get("attack_active", False)),
         )
 
 
