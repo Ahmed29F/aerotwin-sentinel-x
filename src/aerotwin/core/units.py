@@ -63,6 +63,32 @@ def euler_zyx_to_quat(roll_rad: float, pitch_rad: float, yaw_rad: float) -> np.n
     return normalize_quaternion(np.array([qw, qx, qy, qz], dtype=np.float64))
 
 
+def wrap_angle_rad(angle: float) -> float:
+    """Wrap an angle in radians onto the half-open interval (-pi, pi]."""
+    if not math.isfinite(angle):
+        raise ValueError(f"angle must be finite, got {angle}")
+    wrapped = (angle + math.pi) % (2.0 * math.pi) - math.pi
+    return math.pi if wrapped == -math.pi else wrapped
+
+
+def quat_to_euler_zyx(q: ArrayLike) -> tuple[float, float, float]:
+    """Extract intrinsic ZYX (roll, pitch, yaw) radians from [w, x, y, z]."""
+    w, x, y, z = normalize_quaternion(q)
+
+    sinr_cosp = 2.0 * (w * x + y * z)
+    cosr_cosp = 1.0 - 2.0 * (x * x + y * y)
+    roll = math.atan2(sinr_cosp, cosr_cosp)
+
+    sinp = max(-1.0, min(1.0, 2.0 * (w * y - z * x)))
+    pitch = math.asin(sinp)
+
+    siny_cosp = 2.0 * (w * z + x * y)
+    cosy_cosp = 1.0 - 2.0 * (y * y + z * z)
+    yaw = math.atan2(siny_cosp, cosy_cosp)
+
+    return (roll, pitch, yaw)
+
+
 def quat_to_rotation_matrix(q: ArrayLike) -> np.ndarray:
     """Return the 3x3 body-to-NED direction cosine matrix for [w, x, y, z]."""
     w, x, y, z = normalize_quaternion(q)
