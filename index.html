@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AeroTwin-Sentinel X — Aerospace Digital Twin Telemetry Bench</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <div class="brand-text">
+        <h1>AeroTwin-Sentinel X</h1>
+        <span class="brand-sub">6-DoF Digital Twin &amp; Cyber-Resilience Bench</span>
+      </div>
+    </div>
+
+    <div class="topbar-actions">
+      <div class="mode-switch" role="group" aria-label="Execution Mode">
+        <button id="btn-mode-live" class="seg-btn" type="button">LIVE WS</button>
+        <button id="btn-mode-replay" class="seg-btn active" type="button">REPLAY</button>
+      </div>
+      <button id="btn-open-benchmarks" class="btn-secondary" type="button">Benchmarks</button>
+      <button id="btn-theme-toggle" class="btn-secondary" type="button" aria-label="Toggle theme">Light</button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <section class="viewport-column">
+      <div class="panel viewport-panel">
+        <div class="panel-head">
+          <div class="panel-title-group">
+            <span class="panel-label">3D DIGITAL TWIN VIEWPORT (NED -> ENU)</span>
+            <span id="conn-badge" class="status-pill status-neutral">REPLAY READY</span>
+          </div>
+          <div class="cam-presets">
+            <button class="cam-btn active" data-cam="follow" type="button">Follow</button>
+            <button class="cam-btn" data-cam="overview" type="button">Overview</button>
+            <button class="cam-btn" data-cam="top" type="button">Top</button>
+          </div>
+        </div>
+
+        <div id="three-container" class="three-stage">
+          <div class="hud-overlay hud-top-left">
+            <div class="hud-metric">
+              <span class="hud-k">TIME</span>
+              <span id="hud-time" class="hud-v mono">00.00 s</span>
+            </div>
+            <div class="hud-metric">
+              <span class="hud-k">ALT (AGL)</span>
+              <span id="hud-alt" class="hud-v mono">0.00 m</span>
+            </div>
+            <div class="hud-metric">
+              <span class="hud-k">TWIN ERR</span>
+              <span id="hud-err" class="hud-v mono">0.00 m</span>
+            </div>
+            <div class="hud-metric">
+              <span class="hud-k">ANOMALY</span>
+              <span id="hud-score" class="hud-v mono">0.000</span>
+            </div>
+          </div>
+
+          <div class="hud-overlay hud-bottom-left legend-row">
+            <span class="legend-item"><i class="dot dot-truth"></i>Physical UAV</span>
+            <span class="legend-item"><i class="dot dot-twin"></i>Twin Wireframe + 3σ</span>
+            <span class="legend-item"><i class="dot dot-gps"></i>GPS Fix</span>
+          </div>
+        </div>
+
+        <div class="playback-bar">
+          <button id="btn-play-pause" class="btn-primary btn-compact" type="button">Play</button>
+          <button id="btn-reset" class="btn-secondary btn-compact" type="button">Reset</button>
+          <input id="scrubber" class="scrubber" type="range" min="0" max="100" value="0" aria-label="Replay timeline" />
+          <div class="speed-group">
+            <button class="speed-btn" data-speed="0.5" type="button">0.5x</button>
+            <button class="speed-btn active" data-speed="1" type="button">1x</button>
+            <button class="speed-btn" data-speed="2" type="button">2x</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="osc-grid">
+        <div class="panel osc-panel">
+          <div class="panel-head">
+            <span class="panel-label">POSITION DIVERGENCE &amp; GPS RESIDUAL (m)</span>
+            <span id="osc-err-readout" class="mono small-readout">err=0.00m | gps=0.00m</span>
+          </div>
+          <canvas id="canvas-error" class="osc-canvas" width="560" height="150"></canvas>
+        </div>
+        <div class="panel osc-panel">
+          <div class="panel-head">
+            <span class="panel-label">GPS NIS &amp; ML ANOMALY SCORE (THRESHOLD 0.50)</span>
+            <span id="osc-nis-readout" class="mono small-readout">nis=0.0 | score=0.000</span>
+          </div>
+          <canvas id="canvas-anomaly" class="osc-canvas" width="560" height="150"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <aside class="rail-column">
+      <section class="panel rail-card">
+        <div class="panel-head">
+          <span class="panel-label">SAFETY &amp; MISSION STATE</span>
+          <span id="safety-badge" class="status-pill status-ok">NOMINAL</span>
+        </div>
+        <div class="kv-grid">
+          <div class="kv-cell">
+            <span class="kv-k">ATTACK SIGNAL</span>
+            <span id="val-attack" class="kv-v mono">CLEAR</span>
+          </div>
+          <div class="kv-cell">
+            <span class="kv-k">ATTRIBUTED CHANNEL</span>
+            <span id="val-channel" class="kv-v mono">none</span>
+          </div>
+          <div class="kv-cell">
+            <span class="kv-k">GEOFENCE</span>
+            <span id="val-geofence" class="kv-v mono">SAFE</span>
+          </div>
+          <div class="kv-cell">
+            <span class="kv-k">ACTIVE SCENARIO</span>
+            <span id="val-scenario" class="kv-v mono">nominal</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel rail-card">
+        <div class="panel-head">
+          <span class="panel-label">SENSOR TRUST TELEMETRY</span>
+          <span class="mono small-readout">EKF + Twin</span>
+        </div>
+        <div class="trust-list">
+          <div class="trust-row">
+            <span class="trust-name mono">GPS</span>
+            <div class="trust-track"><div id="bar-trust-gps" class="trust-fill" style="width:100%"></div></div>
+            <span id="val-trust-gps" class="trust-pct mono">100%</span>
+          </div>
+          <div class="trust-row">
+            <span class="trust-name mono">IMU</span>
+            <div class="trust-track"><div id="bar-trust-imu" class="trust-fill" style="width:100%"></div></div>
+            <span id="val-trust-imu" class="trust-pct mono">100%</span>
+          </div>
+          <div class="trust-row">
+            <span class="trust-name mono">BARO</span>
+            <div class="trust-track"><div id="bar-trust-baro" class="trust-fill" style="width:100%"></div></div>
+            <span id="val-trust-baro" class="trust-pct mono">100%</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel rail-card">
+        <div class="panel-head">
+          <span class="panel-label">SCENARIO &amp; FAILOVER CONTROL</span>
+        </div>
+        <div class="control-stack">
+          <label class="field-label" for="select-scenario">Recorded / Target Scenario</label>
+          <select id="select-scenario" class="select-input">
+            <option value="stealth_gps_drift">Stealth GPS Drift (Ramp)</option>
+            <option value="gps_replay_freeze">GPS Replay / Freeze</option>
+            <option value="imu_bias_injection">IMU Bias Injection</option>
+            <option value="actuator_degradation">Actuator Degradation</option>
+            <option value="nominal">Nominal Patrol</option>
+          </select>
+
+          <label class="toggle-row" for="chk-failover">
+            <input id="chk-failover" type="checkbox" checked />
+            <span>Autonomous Sensor Quarantine &amp; RTH Failover</span>
+          </label>
+
+          <div class="inject-header">LIVE RED-TEAM INJECTOR (WS)</div>
+          <div class="inject-grid">
+            <button class="btn-inject" data-inject="stealth_gps_drift" type="button">Stealth GPS</button>
+            <button class="btn-inject" data-inject="gps_replay_freeze" type="button">GPS Replay</button>
+            <button class="btn-inject" data-inject="imu_bias_injection" type="button">IMU Bias</button>
+            <button class="btn-inject" data-inject="actuator_degradation" type="button">Actuator Fault</button>
+          </div>
+          <div class="action-row">
+            <button id="btn-clear-attack" class="btn-secondary" type="button">Clear Attack</button>
+            <button id="btn-export-bundle" class="btn-secondary" type="button">Export .atsx.json</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel rail-card">
+        <div class="panel-head">
+          <span class="panel-label">XAI RESIDUAL ATTRIBUTION</span>
+        </div>
+        <ul id="xai-factors" class="xai-list mono">
+          <li>Awaiting residual telemetry...</li>
+        </ul>
+      </section>
+    </aside>
+  </main>
+
+  <div id="benchmarks-modal" class="modal-backdrop" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <div class="modal-head">
+        <div>
+          <h2 id="modal-title">Closed-Loop Ablation Benchmarks</h2>
+          <span class="brand-sub">Seed 42 | 18.0 s Window | Perturbation Onset t = 6.0 s</span>
+        </div>
+        <button id="btn-close-benchmarks" class="btn-secondary btn-compact" type="button">Close</button>
+      </div>
+      <div class="table-wrap">
+        <table class="bench-table mono">
+          <thead>
+            <tr>
+              <th>Scenario</th>
+              <th>Failover</th>
+              <th>F1</th>
+              <th>FPR</th>
+              <th>Latency</th>
+              <th>RMSE</th>
+              <th>Max Dev</th>
+              <th>Safe</th>
+            </tr>
+          </thead>
+          <tbody id="bench-tbody">
+            <tr><td colspan="8">No benchmark records loaded.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script src="vendor/three.min.js"></script>
+  <script src="data/replay_bundle.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
